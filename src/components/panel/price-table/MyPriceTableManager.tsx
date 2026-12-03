@@ -367,15 +367,22 @@ export function MyPriceTableManager({
     setFieldErrors({});
     setFormError(null);
 
+    // Only cars with at least one priced tier are sent. The server drops rows
+    // without a price and removes every eligible car missing from the list, so
+    // this saves exactly the same table, while the payload stays small no
+    // matter how many cars the catalogue holds. Tiers are sent in full so the
+    // server's error keys (`<carId>.<index>.<field>`) match the rendered rows.
     const formData = new FormData();
     formData.set(
       "entries",
       JSON.stringify(
-        cars.map((car) => ({
-          carId: car.id,
-          currency: draftOf(car).currency,
-          tiers: draftOf(car).tiers.map(({ key: _key, ...tier }) => tier),
-        }))
+        cars
+          .filter((car) => isFilled(draftOf(car)))
+          .map((car) => ({
+            carId: car.id,
+            currency: draftOf(car).currency,
+            tiers: draftOf(car).tiers.map(({ key: _key, ...tier }) => tier),
+          }))
       )
     );
 

@@ -64,7 +64,17 @@ const rawEntrySchema = z.object({
   tiers: z.array(rawTierSchema).max(PRICE_TABLE_MAX_TIERS * 2),
 });
 
-const rawEntriesSchema = z.array(rawEntrySchema).max(2000);
+/**
+ * Upper bound on submitted rows (a guard against oversized payloads, not a
+ * business rule). The editor sends only the cars that have a price, but the
+ * bound must still stay well above the number of price-table cars: when the
+ * catalogue outgrew the old bound (2000), every save failed.
+ */
+const PRICE_TABLE_MAX_ROWS = 20_000;
+
+const rawEntriesSchema = z
+  .array(rawEntrySchema)
+  .max(PRICE_TABLE_MAX_ROWS, { error: "تعداد ردیف‌های ارسال‌شده بیش از حد مجاز است" });
 
 /** Validate one typed price; returns the normalised digits or an error message. */
 function parsePrice(raw: string): { value: string } | { error: string } {
@@ -108,6 +118,7 @@ export function parsePriceTableForm(
   const parsed = rawEntriesSchema.safeParse(json);
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
+    let topLevelMessage: string | null = null;
     for (const issue of parsed.error.issues) {
       const [index] = issue.path;
       if (typeof index === "number") {
@@ -115,7 +126,13 @@ export function parsePriceTableForm(
         const carId = typeof item?.carId === "string" ? item.carId : String(index);
         const key = `${carId}.tiers`;
         if (!fieldErrors[key]) fieldErrors[key] = issue.message;
+      } else {
+        // An issue with the whole list (not one row), e.g. too many rows.
+        topLevelMessage ??= issue.message;
       }
+    }
+    if (topLevelMessage && Object.keys(fieldErrors).length === 0) {
+      return { success: false, message: topLevelMessage };
     }
     return { success: false, message: "برخی از ردیف‌های جدول نامعتبر هستند", fieldErrors };
   }
