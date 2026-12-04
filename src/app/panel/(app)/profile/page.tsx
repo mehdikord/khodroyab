@@ -8,6 +8,7 @@ import { ProfileManager } from "@/components/panel/profile/ProfileManager";
 import { getSystemSettings } from "@/lib/system-settings";
 import { getActiveUserCode } from "@/lib/user-codes";
 import type { PriceMarket } from "@/lib/price-market";
+import { listProvinceOptions } from "@/lib/branches";
 
 const faTime = new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-digit" });
 
@@ -23,7 +24,7 @@ export default async function PanelProfilePage() {
   const user = await requireUser();
   const userId = BigInt(user.id);
 
-  const [row, grouped, code, settings, priceGroups] = await Promise.all([
+  const [row, grouped, code, settings, priceGroups, provinces] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId }, select: profileSelect }),
     prisma.userCar.groupBy({ by: ["status"], where: { userId }, _count: { _all: true } }),
     getActiveUserCode(userId),
@@ -36,6 +37,7 @@ export default async function PanelProfilePage() {
           _count: { _all: true },
         })
       : Promise.resolve([]),
+    listProvinceOptions(),
   ]);
   if (!row) {
     // Guarded by requireUser(); only reachable if the row vanished mid-request.
@@ -56,6 +58,7 @@ export default async function PanelProfilePage() {
     <ProfileManager
       priceListCounts={priceListCounts}
       verified={user.authenticaed}
+      provinces={provinces}
       initialProfile={toProfileRecord(row)}
       stats={stats}
       collabrate={user.collabrate}

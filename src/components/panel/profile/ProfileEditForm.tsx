@@ -1,16 +1,19 @@
 "use client";
 
-import React, { useEffect, useId, useRef, useState, useTransition } from "react";
-import { Building2, Camera, Save, Trash2 } from "lucide-react";
+import React, { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
+import { Building2, Camera, ChevronDown, Save, Trash2 } from "lucide-react";
 
 import { updateProfileAction } from "@/app/panel/(app)/profile/actions";
 import { displayNationalCode, type ProfileRecord } from "@/lib/profile";
+import type { ProvinceOption } from "@/lib/branches";
 import { cn, toPersianDigits } from "@/lib/utils";
 import { SafeImage } from "@/components/panel/SafeImage";
 import { FieldError, FormAlert, SubmitBar, inputClassName, labelClassName } from "@/components/panel/profile/profile-form-ui";
 
 interface ProfileEditFormProps {
   profile: ProfileRecord;
+  /** Provinces with their cities, for the optional location selects. */
+  provinces: ProvinceOption[];
   onCancel: () => void;
   onSuccess: (profile: ProfileRecord) => void;
   onPendingChange: (pending: boolean) => void;
@@ -27,7 +30,7 @@ function getInitials(name: string): string {
 }
 
 /** Everything except the phone (login identity) and the password (own sheet). */
-export function ProfileEditForm({ profile, onCancel, onSuccess, onPendingChange }: ProfileEditFormProps) {
+export function ProfileEditForm({ profile, provinces, onCancel, onSuccess, onPendingChange }: ProfileEditFormProps) {
   const ids = {
     name: useId(),
     companyName: useId(),
@@ -36,6 +39,8 @@ export function ProfileEditForm({ profile, onCancel, onSuccess, onPendingChange 
     tel: useId(),
     postalCode: useId(),
     address: useId(),
+    province: useId(),
+    city: useId(),
     bio: useId(),
     image: useId(),
   };
@@ -47,6 +52,9 @@ export function ProfileEditForm({ profile, onCancel, onSuccess, onPendingChange 
   const [tel, setTel] = useState(profile.tel ?? "");
   const [postalCode, setPostalCode] = useState(profile.postalCode ?? "");
   const [address, setAddress] = useState(profile.address ?? "");
+  const [provinceId, setProvinceId] = useState(profile.provinceId ? String(profile.provinceId) : "");
+  const [cityId, setCityId] = useState(profile.cityId ? String(profile.cityId) : "");
+  const cities = useMemo(() => provinces.find((p) => String(p.id) === provinceId)?.cities ?? [], [provinces, provinceId]);
   const [bio, setBio] = useState(profile.bio ?? "");
 
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -104,6 +112,8 @@ export function ProfileEditForm({ profile, onCancel, onSuccess, onPendingChange 
     formData.set("tel", tel);
     formData.set("postalCode", postalCode);
     formData.set("address", address);
+    formData.set("provinceId", provinceId);
+    formData.set("cityId", cityId);
     formData.set("bio", bio);
     if (imageFile) formData.set("imageFile", imageFile);
     if (removeImage) formData.set("removeImage", "1");
@@ -305,6 +315,60 @@ export function ProfileEditForm({ profile, onCancel, onSuccess, onPendingChange 
       {/* Address */}
       <section className="space-y-4">
         <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-panel-accent">نشانی</h3>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <label htmlFor={ids.province} className={labelClassName}>
+              استان
+            </label>
+            <div className="relative">
+              <select
+                id={ids.province}
+                value={provinceId}
+                onChange={(e) => {
+                  setProvinceId(e.target.value);
+                  setCityId("");
+                }}
+                disabled={isPending}
+                className={cn(inputClassName(Boolean(fieldErrors.provinceId)), "appearance-none pe-10")}
+              >
+                <option value="">انتخاب نشده</option>
+                {provinces.map((province) => (
+                  <option key={province.id} value={province.id}>
+                    {province.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute end-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-panel-faint" />
+            </div>
+            <FieldError message={fieldErrors.provinceId} />
+          </div>
+          <div className="space-y-2">
+            <label htmlFor={ids.city} className={labelClassName}>
+              شهر
+            </label>
+            <div className="relative">
+              <select
+                id={ids.city}
+                value={cityId}
+                onChange={(e) => setCityId(e.target.value)}
+                disabled={isPending || !provinceId}
+                className={cn(inputClassName(Boolean(fieldErrors.cityId)), "appearance-none pe-10")}
+              >
+                <option value="">{provinceId ? "انتخاب نشده" : "ابتدا استان را انتخاب کنید"}</option>
+                {cities.map((city) => (
+                  <option key={city.id} value={city.id}>
+                    {city.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute end-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-panel-faint" />
+            </div>
+            <FieldError message={fieldErrors.cityId} />
+          </div>
+          <p className="text-[11px] leading-5 text-panel-faint sm:col-span-2">
+            کاربران می‌توانند آگهی‌ها را بر اساس استان و شهر فروشنده فیلتر کنند.
+          </p>
+        </div>
         <div className="space-y-2">
           <label htmlFor={ids.address} className={labelClassName}>
             آدرس

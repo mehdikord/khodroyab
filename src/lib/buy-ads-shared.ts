@@ -1,4 +1,5 @@
 import type { PriceCurrency } from "@/lib/currency";
+import type { LocationFilterOptions } from "@/lib/location-filter-shared";
 
 /**
  * Client-safe types and constants of buy ads (آگهی خرید). A buy ad is a
@@ -38,6 +39,10 @@ export interface BuyAdFilterValues {
   yearTo: string;
   /** Maximum requested mileage in km, as a digit string ("" = any). */
   mileageMax: string;
+  /** Buyer's province id ("" = any). */
+  province: string;
+  /** Buyer's city id ("" = any); must belong to `province`. */
+  city: string;
   sort: BuyAdSort;
 }
 
@@ -49,6 +54,8 @@ export const BUY_AD_FILTER_DEFAULTS: BuyAdFilterValues = {
   yearFrom: "",
   yearTo: "",
   mileageMax: "",
+  province: "",
+  city: "",
   sort: "newest",
 };
 
@@ -64,6 +71,8 @@ export interface BuyAdSearchOptions {
   carTypes: BuyAdFilterOption[];
   colors: BuyAdFilterOption[];
   years: string[];
+  /** Provinces / cities of the owners of public buy ads. */
+  locations: LocationFilterOptions;
 }
 
 /**
@@ -104,8 +113,25 @@ export interface BuyAdRecord {
   createdAtLabel: string;
 }
 
+/** Read-only line of a buy ad's requested features (admin-defined ad options). */
+export interface BuyAdOptionLine {
+  optionId: string;
+  name: string;
+  value: string;
+}
+
+/** Form value of one option: text/number string, chosen item ids, or a checked box. */
+export type BuyAdOptionValue = string | string[] | boolean;
+
+/** A buy ad with its option values, for the edit form. */
+export interface BuyAdFormRecord extends BuyAdRecord {
+  optionValues: Record<string, BuyAdOptionValue>;
+}
+
 /** Everything the buy ad page shows. */
 export interface BuyAdDetailRecord extends BuyAdRecord {
+  /** Optional requested features (only the ones the buyer filled in). */
+  options: BuyAdOptionLine[];
   /** The viewer owns the ad (may see it while paused and manage it). */
   isOwner: boolean;
   /** The owner is a verified collaborator and may edit the ad. */

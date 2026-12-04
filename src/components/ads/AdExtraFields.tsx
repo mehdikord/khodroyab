@@ -8,6 +8,7 @@ import type { AdExtrasState } from "@/components/ads/useAdExtras";
 import { AD_IMAGE_MAX_COUNT } from "@/lib/ad-form-shared";
 import type { ColorRecord } from "@/lib/colors";
 import type { OptionRecord } from "@/lib/options";
+import type { AdOptionValue } from "@/lib/user-cars";
 import { cn, formatPersianNumber, toPersianDigits } from "@/lib/utils";
 
 /** The admin panel is always dark; the customer panel follows its theme tokens. */
@@ -252,45 +253,75 @@ export function AdSpecFields({ theme, extras, colors, options, fieldErrors, disa
       {options.length > 0 && (
         <div className="space-y-4">
           <h3 className={cn("text-sm font-extrabold", t.title)}>ویژگی‌های خودرو</h3>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {options.map((option) => (
-              <OptionField
-                key={option.id}
-                theme={theme}
-                option={option}
-                extras={extras}
-                error={fieldErrors[`options.${option.id}`]}
-                disabled={disabled}
-              />
-            ))}
-          </div>
+          <AdOptionFields
+            theme={theme}
+            options={options}
+            values={extras.optionValues}
+            onChange={extras.setOptionValue}
+            fieldErrors={fieldErrors}
+            disabled={disabled}
+          />
         </div>
       )}
     </section>
   );
 }
 
+interface AdOptionFieldsProps {
+  theme: AdFieldTheme;
+  options: OptionRecord[];
+  values: Record<string, AdOptionValue>;
+  onChange: (optionId: string, value: AdOptionValue) => void;
+  fieldErrors: Record<string, string>;
+  disabled: boolean;
+  /** Every option is optional (buy ads): no "required" marks. */
+  allOptional?: boolean;
+}
+
+/** The admin-defined options of the car form (feature fields), in a two-column grid. */
+export function AdOptionFields({ theme, options, values, onChange, fieldErrors, disabled, allOptional = false }: AdOptionFieldsProps) {
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      {options.map((option) => (
+        <OptionField
+          key={option.id}
+          theme={theme}
+          option={option}
+          value={values[option.id]}
+          onChange={(value) => onChange(option.id, value)}
+          required={option.isRequired && !allOptional}
+          error={fieldErrors[`options.${option.id}`]}
+          disabled={disabled}
+        />
+      ))}
+    </div>
+  );
+}
+
 function OptionField({
   theme,
   option,
-  extras,
+  value,
+  onChange,
+  required,
   error,
   disabled,
 }: {
   theme: AdFieldTheme;
   option: OptionRecord;
-  extras: AdExtrasState;
+  value: AdOptionValue | undefined;
+  onChange: (value: AdOptionValue) => void;
+  required: boolean;
   error?: string;
   disabled: boolean;
 }) {
   const t = THEMES[theme];
   const id = useId();
-  const value = extras.optionValues[option.id];
   const hint = option.description && <p className={cn("text-[11px] leading-5", t.hint)}>{option.description}</p>;
   const errorLine = error && <p className={cn("text-xs font-semibold", t.error)}>{error}</p>;
   const label = (
     <>
-      {option.name} {option.isRequired && <span className="text-[#FF6A00]">*</span>}
+      {option.name} {required && <span className="text-[#FF6A00]">*</span>}
     </>
   );
 
@@ -303,7 +334,7 @@ function OptionField({
           role="checkbox"
           aria-checked={checked}
           disabled={disabled}
-          onClick={() => extras.setOptionValue(option.id, !checked)}
+          onClick={() => onChange(!checked)}
           className={cn(
             "flex h-12 w-full items-center gap-3 rounded-xl border px-4 text-sm font-bold transition-colors disabled:opacity-60",
             checked ? t.chipOn : t.chip
@@ -337,7 +368,7 @@ function OptionField({
                   aria-checked={selected}
                   disabled={disabled}
                   onClick={() =>
-                    extras.setOptionValue(option.id, selected ? chosen.filter((itemId) => itemId !== item.id) : [...chosen, item.id])
+                    onChange(selected ? chosen.filter((itemId) => itemId !== item.id) : [...chosen, item.id])
                   }
                   className={cn("inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors disabled:opacity-60", selected ? t.chipOn : t.chip)}
                 >
@@ -361,7 +392,7 @@ function OptionField({
           id={id}
           disabled={disabled}
           value={chosen[0] ?? ""}
-          onChange={(e) => extras.setOptionValue(option.id, e.target.value ? [e.target.value] : [])}
+          onChange={(e) => onChange(e.target.value ? [e.target.value] : [])}
           className={fieldClass(theme, Boolean(error))}
         >
           <option value="">انتخاب کنید</option>
@@ -391,7 +422,7 @@ function OptionField({
         maxLength={isNumber ? 30 : 255}
         disabled={disabled}
         value={typeof value === "string" ? value : ""}
-        onChange={(e) => extras.setOptionValue(option.id, e.target.value)}
+        onChange={(e) => onChange(e.target.value)}
         className={cn(fieldClass(theme, Boolean(error)), isNumber && "text-start font-mono")}
       />
       {hint}

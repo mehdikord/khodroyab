@@ -11,7 +11,9 @@ import type { BrandChoice, CarChoice } from "@/lib/catalog-shared";
 import { ColorSwatch } from "@/components/admin/ui/ColorSwatch";
 import { BuyAdCard } from "@/components/panel/buy-ads/BuyAdCard";
 import { createBuyAdAction, updateBuyAdAction } from "@/app/panel/(app)/ads/buy/actions";
-import { BUY_AD_DESCRIPTION_MAX, type BuyAdRecord } from "@/lib/buy-ads-shared";
+import { BUY_AD_DESCRIPTION_MAX, type BuyAdFormRecord, type BuyAdOptionValue, type BuyAdRecord } from "@/lib/buy-ads-shared";
+import type { OptionRecord } from "@/lib/options";
+import { AdOptionFields } from "@/components/ads/AdExtraFields";
 import { CURRENCY_LABELS, DEFAULT_AD_CURRENCY, type PriceCurrency } from "@/lib/currency";
 import { CurrencyToggle } from "@/components/ads/CurrencyToggle";
 import { cn, formatPersianNumber, toPersianDigits } from "@/lib/utils";
@@ -24,12 +26,14 @@ interface BuyAdFormColor {
 
 interface BuyAdFormProps {
   mode: "create" | "edit";
-  ad: BuyAdRecord | null;
+  ad: BuyAdFormRecord | null;
   /** Car picked in the first step (create) or the ad's current car (edit). */
   initialCar: CarChoice | null;
   /** Brands to switch the car (edit only); their cars are fetched on demand. */
   brands: BrandChoice[];
   colors: BuyAdFormColor[];
+  /** Admin-defined ad options (the sale-ad feature fields); all optional here. */
+  options: OptionRecord[];
   /** The user's current public code, for the live preview. */
   buyerCode: string;
 }
@@ -84,7 +88,7 @@ function presetLabel(km: number): string {
  * optional notes, plus the currency collaborators will offer prices in. There
  * is no moderation, so a live preview of the public card sits beside the form.
  */
-export function BuyAdForm({ mode, ad, initialCar, brands, colors, buyerCode }: BuyAdFormProps) {
+export function BuyAdForm({ mode, ad, initialCar, brands, colors, options, buyerCode }: BuyAdFormProps) {
   const isEdit = mode === "edit";
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -105,6 +109,7 @@ export function BuyAdForm({ mode, ad, initialCar, brands, colors, buyerCode }: B
   const [mileage, setMileage] = useState(ad ? String(ad.mileage) : "");
   const [colorId, setColorId] = useState(ad?.colorId ?? "");
   const [description, setDescription] = useState(ad?.description ?? "");
+  const [optionValues, setOptionValues] = useState<Record<string, BuyAdOptionValue>>(ad?.optionValues ?? {});
   const [currency, setCurrency] = useState<PriceCurrency>(ad?.currency ?? DEFAULT_AD_CURRENCY);
   /** Offers are stored in the ad's currency, so it is fixed once one exists. */
   const currencyLocked = (ad?.offerCount ?? 0) > 0;
@@ -157,6 +162,7 @@ export function BuyAdForm({ mode, ad, initialCar, brands, colors, buyerCode }: B
     formData.set("colorId", colorId);
     formData.set("currency", currency);
     formData.set("description", description);
+    formData.set("optionValues", JSON.stringify(optionValues));
 
     startTransition(async () => {
       const result = isEdit ? await updateBuyAdAction(ad!.id, formData) : await createBuyAdAction(formData);
@@ -414,9 +420,25 @@ export function BuyAdForm({ mode, ad, initialCar, brands, colors, buyerCode }: B
               </div>
             </section>
 
-            {/* 5 · Notes */}
+            {/* 5 · Admin-defined features (all optional) */}
+            {options.length > 0 && (
+              <section>
+                <StepTitle index={5} title="ویژگی‌های خودرو" hint="اختیاری؛ فقط مواردی را که برایتان مهم است پر کنید" />
+                <AdOptionFields
+                  theme="panel"
+                  options={options}
+                  values={optionValues}
+                  onChange={(optionId, value) => setOptionValues((prev) => ({ ...prev, [optionId]: value }))}
+                  fieldErrors={fieldErrors}
+                  disabled={isPending}
+                  allOptional
+                />
+              </section>
+            )}
+
+            {/* 6 · Notes */}
             <section>
-              <StepTitle index={5} title="توضیحات" hint="اختیاری" />
+              <StepTitle index={options.length > 0 ? 6 : 5} title="توضیحات" hint="اختیاری" />
               <textarea
                 id={ids.description}
                 aria-label="توضیحات آگهی خرید"

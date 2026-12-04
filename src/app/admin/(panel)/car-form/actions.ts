@@ -133,12 +133,12 @@ export async function updateOptionAction(
 
   const current = await prisma.option.findUnique({
     where: { id: optionId },
-    include: { optionItems: { select: { id: true } }, _count: { select: { userCars: true } } },
+    include: { optionItems: { select: { id: true } }, _count: { select: { userCars: true, buyAds: true } } },
   });
   if (!current) return { ok: false, message: "ویژگی یافت نشد" };
 
   // Stored ad values depend on the type and on single/multiple selection.
-  if (current._count.userCars > 0) {
+  if (current._count.userCars + current._count.buyAds > 0) {
     if (current.type !== parsed.data.type) {
       return {
         ok: false,

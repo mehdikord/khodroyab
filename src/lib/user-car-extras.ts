@@ -48,8 +48,11 @@ function parseJson(value: FormDataEntryValue | null): unknown {
 
 /* ───────────────────────── options ───────────────────────── */
 
-/** Validate submitted values against the active options; hidden options are left alone. */
-async function resolveOptionRows(formData: FormData) {
+/**
+ * Validate submitted values against the active options; hidden options are left alone.
+ * `allOptional`: ignore "required" (buy ads, where every option is optional).
+ */
+export async function resolveAdOptionRows(formData: FormData, { allOptional = false }: { allOptional?: boolean } = {}) {
   const parsed = parseJson(formData.get("optionValues"));
   const submitted = (parsed && typeof parsed === "object" ? parsed : {}) as Record<string, unknown>;
 
@@ -79,14 +82,14 @@ async function resolveOptionRows(formData: FormData) {
       const unique = Array.from(new Set(chosen));
       if (unique.some((id) => !validIds.has(id))) errors[errorKey] = "گزینه انتخاب‌شده معتبر نیست";
       else if (!option.multiple && unique.length > 1) errors[errorKey] = "فقط یک گزینه قابل انتخاب است";
-      else if (option.isRequired && unique.length === 0) errors[errorKey] = `انتخاب «${option.name}» الزامی است`;
+      else if (option.isRequired && !allOptional && unique.length === 0) errors[errorKey] = `انتخاب «${option.name}» الزامی است`;
       else for (const id of unique) rows.push({ optionId: option.id, optionItemId: validIds.get(id) });
       continue;
     }
 
     const text = typeof raw === "string" ? raw.trim() : "";
     if (!text) {
-      if (option.isRequired) errors[errorKey] = `«${option.name}» الزامی است`;
+      if (option.isRequired && !allOptional) errors[errorKey] = `«${option.name}» الزامی است`;
       continue;
     }
     if (option.type === "number") {
@@ -152,7 +155,7 @@ export async function prepareAdExtras(
       ? await prisma.color.findUnique({ where: { id: BigInt(colorIdRaw) }, select: { id: true } })
       : null;
 
-  const { rows, errors } = await resolveOptionRows(formData);
+  const { rows, errors } = await resolveAdOptionRows(formData);
   if (!color) errors.colorId = "رنگ انتخاب‌شده دیگر وجود ندارد";
 
   const images = planImages(formData, existingImages);

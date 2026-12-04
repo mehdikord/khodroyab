@@ -1,6 +1,19 @@
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, CalendarDays, ChevronLeft, Coins, EyeOff, Gavel, Lock, Megaphone, MessageSquareQuote, RefreshCw } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  ChevronLeft,
+  Coins,
+  EyeOff,
+  Gavel,
+  ListChecks,
+  Lock,
+  Megaphone,
+  MessageSquareQuote,
+  RefreshCw,
+} from "lucide-react";
 
 import type { BuyAdDetailRecord, BuyAdOffersState } from "@/lib/buy-ads-shared";
 import { CURRENCY_LABELS } from "@/lib/currency";
@@ -131,6 +144,21 @@ export function BuyAdDetailView({ ad, matches, offers }: BuyAdDetailViewProps) {
         <div className="min-w-0 space-y-5 lg:col-start-1 lg:row-start-2">
           {/* The heart of a buy ad: live price offers */}
           <BuyAdOffersPanel initialState={offers} />
+
+          {/* Optional requested features: only the ones the buyer filled in */}
+          {ad.options.length > 0 && (
+            <section className={cardClass}>
+              <SectionTitle icon={ListChecks}>ویژگی‌های مورد نظر خریدار</SectionTitle>
+              <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {ad.options.map((option) => (
+                  <div key={option.optionId} className="rounded-2xl border border-panel-line/[0.06] bg-panel-line/[0.02] px-3 py-2.5">
+                    <dt className="text-[10px] font-bold text-panel-faint">{option.name}</dt>
+                    <dd className="mt-0.5 break-words text-sm font-extrabold text-panel-text">{toPersianDigits(option.value)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
 
           <section className={cardClass}>
             <SectionTitle icon={MessageSquareQuote}>توضیحات خریدار</SectionTitle>

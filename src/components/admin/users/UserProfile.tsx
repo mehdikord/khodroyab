@@ -418,6 +418,12 @@ export function UserProfile({ user, saleAdsCount, recentAds, priceTable, verific
             <DetailRow icon={Hash} label="کد کاربر (فعلی)" value={currentCode} mono className="col-span-2" />
             <DetailRow icon={Fingerprint} label="کد ملی" value={user.nationalCode} mono />
             <DetailRow icon={Hash} label="کد پستی" value={user.postalCode} mono />
+            <DetailRow
+              icon={MapPin}
+              label="استان و شهر"
+              value={user.provinceName ? [user.provinceName, user.cityName].filter(Boolean).join("، ") : null}
+              className="col-span-2"
+            />
             <DetailRow icon={MapPin} label="آدرس" value={user.address} multiline className="col-span-2" />
             <DetailRow icon={Quote} label="درباره کاربر" value={user.bio} multiline className="col-span-2" />
           </div>

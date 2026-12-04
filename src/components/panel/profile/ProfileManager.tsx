@@ -28,6 +28,7 @@ import { ProfileEditForm } from "@/components/panel/profile/ProfileEditForm";
 import { CollaboratorShortcuts } from "@/components/panel/profile/CollaboratorShortcuts";
 import { ShopLinkCard } from "@/components/panel/profile/ShopLinkCard";
 import type { PriceMarket } from "@/lib/price-market";
+import type { ProvinceOption } from "@/lib/branches";
 import { displayNationalCode, profileCompletion, type ProfileAdStats, type ProfileRecord } from "@/lib/profile";
 import { AD_STATUS_LABELS } from "@/lib/ad-status";
 import { cn, toPersianDigits } from "@/lib/utils";
@@ -43,6 +44,8 @@ interface ProfileManagerProps {
   priceListCounts: Record<PriceMarket, number>;
   /** Identity verified (publishing ads and prices is unlocked). */
   verified: boolean;
+  /** Provinces with their cities for the location selects of the edit form. */
+  provinces: ProvinceOption[];
 }
 
 type SheetKind = "edit" | null;
@@ -255,7 +258,7 @@ function ActionTile({
 
 /* ───────────────────────── main ───────────────────────── */
 
-export function ProfileManager({ initialProfile, stats, collabrate, userCode, priceListCounts, verified }: ProfileManagerProps) {
+export function ProfileManager({ initialProfile, stats, collabrate, userCode, priceListCounts, verified, provinces }: ProfileManagerProps) {
   const [profile, setProfile] = useState<ProfileRecord>(initialProfile);
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [sheetLocked, setSheetLocked] = useState(false);
@@ -441,6 +444,11 @@ export function ProfileManager({ initialProfile, stats, collabrate, userCode, pr
 
         <div className="space-y-5">
           <InfoGroup title="نشانی" delay={260}>
+            <InfoRow
+              icon={MapPin}
+              label="استان و شهر"
+              value={profile.provinceName ? [profile.provinceName, profile.cityName].filter(Boolean).join("، ") : null}
+            />
             <InfoRow icon={MapPin} label="آدرس" value={profile.address} multiline />
             <InfoRow icon={Mailbox} label="کد پستی" value={profile.postalCode} mono copyable />
           </InfoGroup>
@@ -470,6 +478,7 @@ export function ProfileManager({ initialProfile, stats, collabrate, userCode, pr
       >
         <ProfileEditForm
           profile={profile}
+          provinces={provinces}
           onCancel={closeSheet}
           onSuccess={handleProfileSaved}
           onPendingChange={setSheetLocked}

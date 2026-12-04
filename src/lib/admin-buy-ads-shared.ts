@@ -135,6 +135,8 @@ export interface AdminBuyAdOffer {
 
 export interface AdminBuyAdDetail extends AdminBuyAdRecord {
   galleryUrls: string[];
+  /** Optional requested features (admin-defined ad options) the buyer filled in. */
+  options: { optionId: string; name: string; value: string }[];
   /** Lowest price first; equal prices keep the order in which they were set. */
   offers: AdminBuyAdOffer[];
 }

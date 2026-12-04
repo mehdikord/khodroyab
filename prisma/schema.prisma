@@ -101,6 +101,10 @@ model User {
   address      String?   @db.VarChar(255)
   postalCode   String?   @map("postal_code") @db.VarChar(255)
   tel          String?   @db.VarChar(255)
+  /// Optional province / city of the user (set in the profile or by the admin).
+  /// Customers filter ads by the seller's location with these.
+  provinceId   Int?      @map("province_id") @db.UnsignedInt
+  cityId       Int?      @map("city_id") @db.UnsignedInt
   isActive     Boolean   @default(true) @map("is_active")
   /// When the account was approved. Every account (self-registered or created
   /// by the admin) is approved on creation; kept for history.
@@ -124,7 +128,11 @@ model User {
   buyAdOffers       UserBuyAdOffer[]
   purchaseRequests  PurchaseRequest[]     @relation("PurchaseRequestRequester")
   receivedRequests  PurchaseRequest[]     @relation("PurchaseRequestSeller")
+  province          Province?             @relation(fields: [provinceId], references: [id], onDelete: SetNull)
+  city              City?                 @relation(fields: [cityId], references: [id], onDelete: SetNull)
 
+  @@index([provinceId])
+  @@index([cityId])
   @@map("users")
 }
 
@@ -263,6 +271,7 @@ model Option {
 
   optionItems OptionItem[]
   userCars    UserCarOption[]
+  buyAds      UserBuyAdOption[]
 
   @@map("options")
 }
@@ -275,8 +284,9 @@ model OptionItem {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(0)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamp(0)
 
-  option   Option          @relation(fields: [optionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  option   Option            @relation(fields: [optionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   userCars UserCarOption[]
+  buyAds   UserBuyAdOption[]
 
   @@index([optionId])
   @@map("option_items")
@@ -716,6 +726,7 @@ model Province {
   cities           City[]
   branches         Branch[]
   purchaseRequests PurchaseRequest[]
+  users            User[]
 
   @@map("provinces")
 }
@@ -730,6 +741,7 @@ model City {
   province         Province          @relation(fields: [provinceId], references: [id], onDelete: Restrict)
   branches         Branch[]
   purchaseRequests PurchaseRequest[]
+  users            User[]
 
   @@index([provinceId])
   @@map("cities")
@@ -794,8 +806,9 @@ model UserBuyAd {
 
   user   User             @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   car    Car              @relation(fields: [carId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  color  Color            @relation(fields: [colorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  offers UserBuyAdOffer[]
+  color   Color             @relation(fields: [colorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  offers  UserBuyAdOffer[]
+  options UserBuyAdOption[]
 
   @@index([userId])
   @@index([carId])
@@ -803,6 +816,30 @@ model UserBuyAd {
   @@index([year])
   @@index([isActive, createdAt])
   @@map("user_buy_ads")
+}
+
+// ─── user_buy_ad_options ─────────────────────────────────────────────────────
+// Optional values a buy ad holds for the global options (the same fields as
+// the sale-ad form; none is required on a buy ad). Same layout as
+// `user_car_options`: `select` stores one row per chosen item, text, number and
+// a checked checkbox store `val`.
+model UserBuyAdOption {
+  id           BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  buyAdId      BigInt   @map("buy_ad_id") @db.UnsignedBigInt
+  optionId     BigInt   @map("option_id") @db.UnsignedBigInt
+  optionItemId BigInt?  @map("option_item_id") @db.UnsignedBigInt
+  val          String?  @db.VarChar(255)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamp(0)
+
+  buyAd      UserBuyAd   @relation(fields: [buyAdId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  option     Option      @relation(fields: [optionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  optionItem OptionItem? @relation(fields: [optionItemId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([buyAdId])
+  @@index([optionId])
+  @@index([optionItemId])
+  @@map("user_buy_ad_options")
 }
 
 // ─── Table 30: user_buy_ad_offers ────────────────────────────────────────────

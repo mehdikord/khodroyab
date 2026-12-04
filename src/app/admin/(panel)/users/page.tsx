@@ -8,6 +8,7 @@ import { userRecordInclude, userToRecord } from "@/lib/users";
 import { UsersManager } from "@/components/admin/users/UsersManager";
 import { isUserFilter } from "@/lib/users-shared";
 import { getActiveUserCodes } from "@/lib/user-codes";
+import { listProvinceOptions } from "@/lib/branches";
 
 export const metadata: Metadata = {
   title: "مدیریت کاربران | پنل مدیریت خودرو یاب",
@@ -26,7 +27,7 @@ export default async function AdminUsersPage(props: { searchParams: Promise<{ fi
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
 
-  const codes = await getActiveUserCodes(users.map((user) => user.id));
+  const [codes, provinces] = await Promise.all([getActiveUserCodes(users.map((user) => user.id)), listProvinceOptions()]);
 
   return (
     <UsersManager
@@ -34,6 +35,7 @@ export default async function AdminUsersPage(props: { searchParams: Promise<{ fi
       currentCodes={Object.fromEntries(Array.from(codes, ([id, value]) => [id, value.code]))}
       initialFilter={isUserFilter(searchParams.filter) ? searchParams.filter : "all"}
       canManage={hasPermission(admin, "users")}
+      provinces={provinces}
     />
   );
 }

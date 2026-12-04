@@ -21,7 +21,7 @@ export interface OptionRecord {
   isRequired: boolean;
   isActive: boolean;
   description: string;
-  /** Number of stored ad values; a used option cannot be deleted or change type. */
+  /** Number of stored sale- and buy-ad values; a used option cannot be deleted or change type. */
   usageCount: number;
   createdAt: string;
   updatedAt: string;
@@ -31,7 +31,7 @@ export interface OptionRecord {
 /** Relations every `optionToRecord` caller must include. */
 export const optionRecordInclude = {
   optionItems: { orderBy: { id: "asc" } },
-  _count: { select: { userCars: true } },
+  _count: { select: { userCars: true, buyAds: true } },
 } as const;
 
 export function optionItemToRecord(item: OptionItem): OptionItemRecord {
@@ -45,7 +45,7 @@ export function optionItemToRecord(item: OptionItem): OptionItemRecord {
 }
 
 export function optionToRecord(
-  option: Option & { optionItems: OptionItem[]; _count: { userCars: number } }
+  option: Option & { optionItems: OptionItem[]; _count: { userCars: number; buyAds: number } }
 ): OptionRecord {
   return {
     id: option.id.toString(),
@@ -55,7 +55,7 @@ export function optionToRecord(
     isRequired: option.isRequired,
     isActive: option.isActive,
     description: option.description,
-    usageCount: option._count.userCars,
+    usageCount: option._count.userCars + option._count.buyAds,
     createdAt: option.createdAt.toISOString(),
     updatedAt: option.updatedAt.toISOString(),
     optionItems: option.optionItems.map(optionItemToRecord),

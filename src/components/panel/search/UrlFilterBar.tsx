@@ -9,14 +9,45 @@ import { cn, toPersianDigits } from "@/lib/utils";
 /** URL-backed filter values: free text `q`, a `sort` key and any select fields. */
 export type UrlFilterValues = { q: string; sort: string } & Record<string, string>;
 
+export interface UrlFilterOption {
+  value: string;
+  label: string;
+}
+
 export interface UrlFilterField {
   key: string;
   label: string;
   /** Label of the empty ("any") choice. */
   emptyLabel: string;
-  options: { value: string; label: string }[];
+  options: UrlFilterOption[];
+  /**
+   * Options that depend on another field (e.g. city → province): `options`
+   * is ignored, the select stays disabled until the parent has a value, and
+   * the field is cleared whenever the parent changes.
+   */
+  dependsOn?: {
+    key: string;
+    optionsByParent: Record<string, UrlFilterOption[]>;
+    /** Empty-choice label while the parent has no value. */
+    disabledLabel: string;
+  };
   /** Text of the removable chip shown while the filter is active. */
   chip: (optionLabel: string) => string;
+}
+
+/** The options of a field for the given values (resolves dependent fields). */
+function fieldOptions(field: UrlFilterField, values: UrlFilterValues): UrlFilterOption[] {
+  if (!field.dependsOn) return field.options;
+  return field.dependsOn.optionsByParent[values[field.dependsOn.key] ?? ""] ?? [];
+}
+
+/** `values` with `key` set and every field depending on it cleared. */
+function withField(values: UrlFilterValues, fields: UrlFilterField[], defaults: UrlFilterValues, key: string, value: string): UrlFilterValues {
+  const next: UrlFilterValues = { ...values, [key]: value };
+  for (const field of fields) {
+    if (field.dependsOn?.key === key) next[field.key] = defaults[field.key] ?? "";
+  }
+  return next;
 }
 
 interface UrlFilterBarProps {
@@ -97,13 +128,13 @@ export function UrlFilterBar({ values, defaults, fields, sorts, placeholder, tot
 
   function removeFilter(key: string) {
     if (key === "q") setQuery("");
-    navigate({ ...values, [key]: defaults[key] });
+    navigate(withField(values, fields, defaults, key, defaults[key] ?? ""));
   }
 
   const activeChips: { key: string; label: string }[] = [];
   if (values.q) activeChips.push({ key: "q", label: `جستجو: ${values.q}` });
   for (const field of fields) {
-    const option = field.options.find((item) => item.value === values[field.key]);
+    const option = fieldOptions(field, values).find((item) => item.value === values[field.key]);
     if (option) activeChips.push({ key: field.key, label: field.chip(option.label) });
   }
   const advancedCount = activeChips.filter((chip) => chip.key !== "q").length;
@@ -184,11 +215,13 @@ export function UrlFilterBar({ values, defaults, fields, sorts, placeholder, tot
           <div
             className={cn(
               "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3",
-              fields.length >= 6 ? "xl:grid-cols-6" : fields.length === 5 ? "xl:grid-cols-5" : "xl:grid-cols-4"
+              fields.length >= 7 ? "xl:grid-cols-4" : fields.length === 6 ? "xl:grid-cols-6" : fields.length === 5 ? "xl:grid-cols-5" : "xl:grid-cols-4"
             )}
           >
             {fields.map((field) => {
               const id = `filter-${field.key}`;
+              const options = fieldOptions(field, draft);
+              const parentEmpty = Boolean(field.dependsOn && !draft[field.dependsOn.key]);
               return (
                 <div key={field.key} className="space-y-1.5">
                   <label htmlFor={id} className="block text-[11px] font-semibold text-panel-muted">
@@ -198,11 +231,12 @@ export function UrlFilterBar({ values, defaults, fields, sorts, placeholder, tot
                     <select
                       id={id}
                       value={draft[field.key] ?? ""}
-                      onChange={(event) => setDraft({ ...draft, [field.key]: event.target.value })}
-                      className={selectClass}
+                      onChange={(event) => setDraft(withField(draft, fields, defaults, field.key, event.target.value))}
+                      disabled={parentEmpty}
+                      className={cn(selectClass, "disabled:cursor-not-allowed disabled:opacity-50")}
                     >
-                      <option value="">{field.emptyLabel}</option>
-                      {field.options.map((option) => (
+                      <option value="">{parentEmpty && field.dependsOn ? field.dependsOn.disabledLabel : field.emptyLabel}</option>
+                      {options.map((option) => (
                         <option key={option.value} value={option.value}>
                           {option.label}
                         </option>

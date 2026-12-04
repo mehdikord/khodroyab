@@ -64,10 +64,17 @@ export interface AdOptionDisplay {
   value: string;
 }
 
-type UserCarOptionRow = Prisma.UserCarOptionGetPayload<typeof userCarOptionsInclude>;
+/** Same relations for the option values of a buy ad (`user_buy_ad_options`). */
+export const buyAdOptionsInclude = {
+  include: { option: { select: { name: true, type: true } }, optionItem: { select: { title: true } } },
+  orderBy: [{ optionId: "asc" }, { id: "asc" }],
+} satisfies Prisma.UserBuyAd$optionsArgs;
+
+/** One stored option value of a sale or buy ad, with its option and chosen item. */
+type AdOptionRow = Prisma.UserCarOptionGetPayload<typeof userCarOptionsInclude> | Prisma.UserBuyAdOptionGetPayload<typeof buyAdOptionsInclude>;
 
 /** Group an ad's stored values into one display line per option. */
-export function adOptionsToDisplay(rows: UserCarOptionRow[]): AdOptionDisplay[] {
+export function adOptionsToDisplay(rows: AdOptionRow[]): AdOptionDisplay[] {
   const lines = new Map<string, AdOptionDisplay>();
   for (const row of rows) {
     const optionId = row.optionId.toString();
@@ -80,7 +87,7 @@ export function adOptionsToDisplay(rows: UserCarOptionRow[]): AdOptionDisplay[] 
 }
 
 /** Rebuild the form state of an ad's stored values. */
-function adOptionsToFormValues(rows: UserCarOptionRow[]): Record<string, AdOptionValue> {
+export function adOptionsToFormValues(rows: AdOptionRow[]): Record<string, AdOptionValue> {
   const values: Record<string, AdOptionValue> = {};
   for (const row of rows) {
     const optionId = row.optionId.toString();

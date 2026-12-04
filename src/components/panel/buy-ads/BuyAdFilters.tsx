@@ -12,6 +12,7 @@ import {
   type BuyAdSearchOptions,
 } from "@/lib/buy-ads-shared";
 import { UrlFilterBar, type UrlFilterField } from "@/components/panel/search/UrlFilterBar";
+import { locationFilterFields } from "@/components/panel/search/location-filter-fields";
 
 interface BuyAdFiltersProps {
   filters: BuyAdFilterValues;
@@ -38,6 +39,7 @@ export function BuyAdFilters({ filters, options, total }: BuyAdFiltersProps) {
       { key: "mileageMax", label: "کارکرد", emptyLabel: "بدون محدودیت", options: MILEAGE_OPTIONS, chip: (label) => `کارکرد: ${label}` },
       { key: "yearFrom", label: "از سال ساخت", emptyLabel: "بدون محدودیت", options: years, chip: (label) => `از سال ${label}` },
       { key: "yearTo", label: "تا سال ساخت", emptyLabel: "بدون محدودیت", options: years, chip: (label) => `تا سال ${label}` },
+      ...locationFilterFields(options.locations, "خریدار"),
     ];
   }, [options]);
 

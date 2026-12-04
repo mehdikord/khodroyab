@@ -12,6 +12,7 @@ import { isManagedUpload, removeUpload, saveUpload } from "@/lib/uploads";
 import { USER_DIRECTORY_ACCESS } from "@/lib/auth/permissions";
 import { findUserIdsByAnyCode } from "@/lib/user-codes";
 import { normalizeDigits } from "@/lib/validation/admin";
+import { resolveUserLocation } from "@/lib/user-location";
 
 const GENERIC_FAILURE_MESSAGE = "خطایی رخ داد؛ لطفاً دوباره تلاش کنید.";
 
@@ -46,7 +47,10 @@ export async function createUserAction(formData: FormData): Promise<{ ok: true; 
   const phoneResult = userPhoneSchema.safeParse(phone ?? "");
   if (!phoneResult.success) fieldErrors.phone = phoneResult.error.issues[0]?.message ?? "شماره موبایل معتبر نیست";
 
-  if (Object.keys(fieldErrors).length > 0) {
+  const location = await resolveUserLocation(formData);
+  if (!location.ok) Object.assign(fieldErrors, location.fieldErrors);
+
+  if (Object.keys(fieldErrors).length > 0 || !location.ok) {
     return { ok: false, message: "اطلاعات فرم ناقص است", fieldErrors };
   }
 
@@ -83,6 +87,8 @@ export async function createUserAction(formData: FormData): Promise<{ ok: true; 
         nationalCode: nationalCode || "1",
         postalCode: postalCode || null,
         address: address || null,
+        provinceId: location.provinceId,
+        cityId: location.cityId,
         image,
         isActive: true,
         approvedAt: new Date(),
@@ -128,7 +134,10 @@ export async function updateUserAction(id: string, formData: FormData): Promise<
   const phoneResult = userPhoneSchema.safeParse(phone ?? "");
   if (!phoneResult.success) fieldErrors.phone = phoneResult.error.issues[0]?.message ?? "شماره موبایل معتبر نیست";
 
-  if (Object.keys(fieldErrors).length > 0) {
+  const location = await resolveUserLocation(formData);
+  if (!location.ok) Object.assign(fieldErrors, location.fieldErrors);
+
+  if (Object.keys(fieldErrors).length > 0 || !location.ok) {
     return { ok: false, message: "اطلاعات فرم ناقص است", fieldErrors };
   }
 
@@ -166,6 +175,8 @@ export async function updateUserAction(id: string, formData: FormData): Promise<
         nationalCode: nationalCode || "1",
         postalCode: postalCode || null,
         address: address || null,
+        provinceId: location.provinceId,
+        cityId: location.cityId,
         image,
         isActive,
         ...(isActive ? { approvedAt: current.approvedAt ?? new Date() } : {}),

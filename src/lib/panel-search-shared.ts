@@ -5,6 +5,7 @@
  */
 
 import type { PriceCurrency } from "@/lib/currency";
+import type { LocationFilterOptions } from "@/lib/location-filter-shared";
 
 export const SEARCH_SORTS = ["newest", "oldest", "brand", "name", "year_desc", "year_asc"] as const;
 export type SearchSort = (typeof SEARCH_SORTS)[number];
@@ -30,6 +31,10 @@ export interface SearchFilterValues {
   color: string;
   yearFrom: string;
   yearTo: string;
+  /** Seller's province id ("" = any). */
+  province: string;
+  /** Seller's city id ("" = any); must belong to `province`. */
+  city: string;
   sort: SearchSort;
 }
 
@@ -47,6 +52,8 @@ export interface SearchOptions {
   saleTerms: SearchOption[];
   colors: SearchOption[];
   years: string[];
+  /** Provinces / cities of the sellers of approved ads. */
+  locations: LocationFilterOptions;
 }
 
 /** One point of a sale term's price timeline. */

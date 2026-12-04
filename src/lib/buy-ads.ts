@@ -6,10 +6,14 @@ import prisma from "@/lib/prisma";
 import { activeCodeUserWhere, getActiveUserCodes } from "@/lib/user-codes";
 import { normalizeDigits } from "@/lib/validation/admin";
 import { PUBLIC_SELLER_WHERE } from "@/lib/panel-search";
+import { getLocationFilterOptions, ownerLocationWhere } from "@/lib/user-location";
+import { adOptionsToDisplay, adOptionsToFormValues, buyAdOptionsInclude } from "@/lib/user-cars";
+import { optionRecordInclude, optionToRecord, type OptionRecord } from "@/lib/options";
 import {
   BUY_AD_FILTER_DEFAULTS,
   isBuyAdSort,
   type BuyAdDetailRecord,
+  type BuyAdFormRecord,
   type BuyAdOffer,
   type BuyAdOffersState,
   type BuyAdFilterValues,
@@ -120,6 +124,8 @@ export function parseBuyAdFilters(searchParams: Record<string, string | string[]
     yearFrom: single(searchParams.yearFrom).slice(0, 4),
     yearTo: single(searchParams.yearTo).slice(0, 4),
     mileageMax: normalizeDigits(single(searchParams.mileageMax)).slice(0, 9),
+    province: single(searchParams.province).slice(0, 10),
+    city: single(searchParams.city).slice(0, 10),
     sort: isBuyAdSort(sortRaw) ? sortRaw : BUY_AD_FILTER_DEFAULTS.sort,
   };
 }
@@ -136,7 +142,17 @@ export function buyAdFiltersToQuery(filters: BuyAdFilterValues): string {
 }
 
 export function hasActiveBuyAdFilters(filters: BuyAdFilterValues): boolean {
-  return Boolean(filters.q || filters.brand || filters.carType || filters.color || filters.yearFrom || filters.yearTo || filters.mileageMax);
+  return Boolean(
+    filters.q ||
+      filters.brand ||
+      filters.carType ||
+      filters.color ||
+      filters.yearFrom ||
+      filters.yearTo ||
+      filters.mileageMax ||
+      filters.province ||
+      filters.city
+  );
 }
 
 function buildWhere(filters: BuyAdFilterValues): Prisma.UserBuyAdWhereInput {
@@ -177,6 +193,10 @@ function buildWhere(filters: BuyAdFilterValues): Prisma.UserBuyAdWhereInput {
   if (/^\d{4}$/.test(yearTo)) and.push({ year: { lte: yearTo } });
 
   if (/^\d+$/.test(filters.mileageMax)) and.push({ mileage: { lte: Number(filters.mileageMax) } });
+
+  // The buyer's location (profile), city first.
+  const location = ownerLocationWhere(filters.province, filters.city);
+  if (location) and.push({ user: location });
 
   return and.length > 0 ? { ...PUBLIC_BUY_AD_WHERE, AND: and } : { ...PUBLIC_BUY_AD_WHERE };
 }
@@ -231,14 +251,16 @@ export function countPublicBuyAds(): Promise<number> {
 export async function getBuyAdSearchOptions(): Promise<BuyAdSearchOptions> {
   const hasPublicBuyAd = { buyAds: { some: PUBLIC_BUY_AD_WHERE } } satisfies Prisma.CarWhereInput;
 
-  const [brands, carTypes, colors, years] = await Promise.all([
+  const [brands, carTypes, colors, years, locations] = await Promise.all([
     prisma.brand.findMany({ where: { cars: { some: hasPublicBuyAd } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.carType.findMany({ where: { cars: { some: hasPublicBuyAd } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.color.findMany({ where: { buyAds: { some: PUBLIC_BUY_AD_WHERE } }, select: { id: true, name: true, code: true }, orderBy: { name: "asc" } }),
     prisma.userBuyAd.findMany({ where: PUBLIC_BUY_AD_WHERE, select: { year: true }, distinct: ["year"], orderBy: { year: "desc" } }),
+    getLocationFilterOptions({ buyAds: { some: PUBLIC_BUY_AD_WHERE } }),
   ]);
 
   return {
+    locations,
     brands: brands.map((brand) => ({ id: brand.id.toString(), name: brand.name })),
     carTypes: carTypes.map((type) => ({ id: type.id.toString(), name: type.name })),
     colors: colors.map((color) => ({ id: color.id.toString(), name: color.name, code: color.code })),
@@ -257,6 +279,7 @@ const buyAdDetailInclude = {
       carImages: { select: { imageUrl: true }, orderBy: { id: "asc" } },
     },
   },
+  options: buyAdOptionsInclude,
 } satisfies Prisma.UserBuyAdInclude;
 
 /**
@@ -281,23 +304,34 @@ export async function getBuyAdDetail(idRaw: string, viewer: { id: string; isPart
     isOwner,
     canEdit: isOwner && viewer.isPartner,
     galleryUrls: row.car.carImages.map((image) => image.imageUrl),
+    options: adOptionsToDisplay(row.options),
     updatedAtLabel: faDate.format(row.updatedAt),
   };
 }
 
 /* ───────────────────────── Form data ───────────────────────── */
 
+/** Active admin-defined ad options; all of them are optional on a buy ad. */
+export async function listBuyAdFormOptions(): Promise<OptionRecord[]> {
+  const options = await prisma.option.findMany({ where: { isActive: true }, include: optionRecordInclude, orderBy: { id: "asc" } });
+  return options.map(optionToRecord);
+}
+
 export async function listBuyAdColors() {
   const colors = await prisma.color.findMany({ select: { id: true, name: true, code: true }, orderBy: { name: "asc" } });
   return colors.map((color) => ({ id: color.id.toString(), name: color.name, code: color.code }));
 }
 
-/** One of the user's own buy ads, for the edit page. */
-export async function getMyBuyAd(idRaw: string, userId: bigint): Promise<BuyAdRecord | null> {
+/** One of the user's own buy ads, with its option values, for the edit page. */
+export async function getMyBuyAd(idRaw: string, userId: bigint): Promise<BuyAdFormRecord | null> {
   const id = toBigIntOrNull(idRaw);
   if (id === null) return null;
-  const row = await prisma.userBuyAd.findFirst({ where: { id, userId }, include: buyAdInclude });
-  return row ? buyAdRowToRecord(row) : null;
+  const row = await prisma.userBuyAd.findFirst({
+    where: { id, userId },
+    include: { ...buyAdInclude, options: buyAdOptionsInclude },
+  });
+  if (!row) return null;
+  return { ...(await buyAdRowToRecord(row)), optionValues: adOptionsToFormValues(row.options) };
 }
 
 /* ───────────────────────── Price offers ───────────────────────── */

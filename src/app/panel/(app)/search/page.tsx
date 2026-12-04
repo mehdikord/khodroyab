@@ -40,6 +40,8 @@ function parseFilters(searchParams: SearchParams): SearchFilterValues {
     color: single(searchParams.color).slice(0, 20),
     yearFrom: single(searchParams.yearFrom).slice(0, 4),
     yearTo: single(searchParams.yearTo).slice(0, 4),
+    province: single(searchParams.province).slice(0, 10),
+    city: single(searchParams.city).slice(0, 10),
     sort: isSearchSort(sortRaw) ? sortRaw : "newest",
   };
 }
@@ -54,6 +56,8 @@ function filtersToQuery(filters: SearchFilterValues): string {
   if (filters.color) params.set("color", filters.color);
   if (filters.yearFrom) params.set("yearFrom", filters.yearFrom);
   if (filters.yearTo) params.set("yearTo", filters.yearTo);
+  if (filters.province) params.set("province", filters.province);
+  if (filters.city) params.set("city", filters.city);
   if (filters.sort !== "newest") params.set("sort", filters.sort);
   const query = params.toString();
   return query ? `?${query}` : "";
@@ -79,7 +83,17 @@ export default async function PanelSearchPage(props: { searchParams: Promise<Sea
   const rialPerUsd = rates?.usd?.priceRial ?? null;
 
   const hasFilters =
-    Boolean(filters.q || filters.brand || filters.carType || filters.saleTerm || filters.color || filters.yearFrom || filters.yearTo);
+    Boolean(
+      filters.q ||
+        filters.brand ||
+        filters.carType ||
+        filters.saleTerm ||
+        filters.color ||
+        filters.yearFrom ||
+        filters.yearTo ||
+        filters.province ||
+        filters.city
+    );
   const baseQuery = filtersToQuery(filters);
   const filtersKey = JSON.stringify(filters);
 

@@ -5,6 +5,7 @@ import React, { useMemo } from "react";
 import { toPersianDigits } from "@/lib/utils";
 import { SEARCH_SORTS, SEARCH_SORT_LABELS, type SearchFilterValues, type SearchOptions } from "@/lib/panel-search-shared";
 import { UrlFilterBar, type UrlFilterField } from "@/components/panel/search/UrlFilterBar";
+import { locationFilterFields } from "@/components/panel/search/location-filter-fields";
 
 interface SearchFiltersProps {
   filters: SearchFilterValues;
@@ -20,6 +21,8 @@ const DEFAULTS: SearchFilterValues = {
   color: "",
   yearFrom: "",
   yearTo: "",
+  province: "",
+  city: "",
   sort: "newest",
 };
 
@@ -37,6 +40,7 @@ export function SearchFilters({ filters, options, total }: SearchFiltersProps) {
       { key: "color", label: "رنگ", emptyLabel: "همه رنگ‌ها", options: list(options.colors), chip: (label) => `رنگ: ${label}` },
       { key: "yearFrom", label: "از سال ساخت", emptyLabel: "بدون محدودیت", options: years, chip: (label) => `از سال ${label}` },
       { key: "yearTo", label: "تا سال ساخت", emptyLabel: "بدون محدودیت", options: years, chip: (label) => `تا سال ${label}` },
+      ...locationFilterFields(options.locations, "فروشنده"),
     ];
   }, [options]);
 

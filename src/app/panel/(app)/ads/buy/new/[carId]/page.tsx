@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 
 import { requireCollaborator } from "@/lib/auth/user-auth";
 import { getActiveUserCode } from "@/lib/user-codes";
-import { listBuyAdColors } from "@/lib/buy-ads";
+import { listBuyAdColors, listBuyAdFormOptions } from "@/lib/buy-ads";
 import { getCarChoice } from "@/lib/catalog";
 import { BuyAdForm } from "@/components/panel/buy-ads/BuyAdForm";
 import { VerificationRequired } from "@/components/panel/verification/VerificationRequired";
@@ -24,8 +24,13 @@ export default async function NewBuyAdDetailsPage(props: { params: Promise<{ car
 
   if (!/^\d+$/.test(params.carId)) notFound();
   const userId = BigInt(user.id);
-  const [car, colors, code] = await Promise.all([getCarChoice(params.carId), listBuyAdColors(), getActiveUserCode(userId)]);
+  const [car, colors, options, code] = await Promise.all([
+    getCarChoice(params.carId),
+    listBuyAdColors(),
+    listBuyAdFormOptions(),
+    getActiveUserCode(userId),
+  ]);
   if (!car) notFound();
 
-  return <BuyAdForm mode="create" ad={null} initialCar={car} brands={[]} colors={colors} buyerCode={code.code} />;
+  return <BuyAdForm mode="create" ad={null} initialCar={car} brands={[]} colors={colors} options={options} buyerCode={code.code} />;
 }

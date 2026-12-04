@@ -3,6 +3,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 
 import prisma from "@/lib/prisma";
+import { adOptionsToDisplay, buyAdOptionsInclude } from "@/lib/user-cars";
 import { isPriceCurrency } from "@/lib/currency";
 import { findUserIdsByAnyCode, getActiveUserCodes } from "@/lib/user-codes";
 import { normalizeDigits } from "@/lib/validation/admin";
@@ -338,6 +339,7 @@ const adminBuyAdDetailInclude = {
     select: { id: true, price: true, createdAt: true, updatedAt: true, user: { select: personSelect } },
     orderBy: [{ price: "asc" }, { updatedAt: "asc" }, { id: "asc" }],
   },
+  options: buyAdOptionsInclude,
 } satisfies Prisma.UserBuyAdInclude;
 
 /** One buy ad with every offer and the identity of every bidder. */
@@ -354,6 +356,7 @@ export async function getAdminBuyAdDetail(idRaw: string): Promise<AdminBuyAdDeta
   return {
     ...toRecord(row, codes, bestOffer),
     galleryUrls: row.car.carImages.map((image) => image.imageUrl),
+    options: adOptionsToDisplay(row.options),
     offers: row.offers.map((offer) => ({
       id: offer.id.toString(),
       price: offer.price.toString(),

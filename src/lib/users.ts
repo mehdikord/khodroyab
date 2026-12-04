@@ -14,6 +14,11 @@ export interface UserRecord {
   address: string | null;
   postalCode: string | null;
   tel: string | null;
+  /** Optional location (customers filter ads by the seller's province / city). */
+  provinceId: number | null;
+  cityId: number | null;
+  provinceName: string | null;
+  cityName: string | null;
   isActive: boolean;
   /** ISO timestamp of the account's approval (set on creation). */
   approvedAt: string | null;
@@ -28,10 +33,18 @@ export interface UserRecord {
 }
 
 /** A user row, optionally with the status of its verification submission. */
-export type UserRecordSource = User & { verification?: { status: UserVerificationStatus } | null };
+export type UserRecordSource = User & {
+  verification?: { status: UserVerificationStatus } | null;
+  province?: { name: string } | null;
+  city?: { name: string } | null;
+};
 
 /** Include for queries whose rows feed `userToRecord`, so the verification state is known. */
-export const userRecordInclude = { verification: { select: { status: true } } } as const;
+export const userRecordInclude = {
+  verification: { select: { status: true } },
+  province: { select: { name: true } },
+  city: { select: { name: true } },
+} as const;
 
 export function userToRecord(user: UserRecordSource): UserRecord {
   return {
@@ -46,6 +59,10 @@ export function userToRecord(user: UserRecordSource): UserRecord {
     address: user.address,
     postalCode: user.postalCode,
     tel: user.tel,
+    provinceId: user.provinceId,
+    cityId: user.cityId,
+    provinceName: user.province?.name ?? null,
+    cityName: user.city?.name ?? null,
     isActive: user.isActive,
     approvedAt: user.approvedAt ? user.approvedAt.toISOString() : null,
     collabrate: user.collabrate,

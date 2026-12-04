@@ -144,25 +144,44 @@ export function AdCard({ ad, delay = 0, rialPerUsd = null }: AdCardProps) {
             <ul className="space-y-1.5">
               {visibleTerms.map((term) => {
                 const converted = rialPerUsd ? convertPrice(term.currentPrice, term.currency, rialPerUsd) : null;
+                const partnerConverted =
+                  rialPerUsd && term.partnerPrice !== null ? convertPrice(term.partnerPrice, term.currency, rialPerUsd) : null;
                 return (
-                  <li
-                    key={term.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-panel-line/[0.06] bg-panel-line/[0.025] py-1.5 pe-2 ps-1.5"
-                  >
-                    <span className="min-w-0 truncate rounded-lg border border-[#FF6A00]/25 bg-[#FF6A00]/[0.08] px-2 py-0.5 text-[11px] font-bold text-panel-accent-soft">
-                      {term.title}
-                    </span>
-                    <span className="flex min-w-0 flex-wrap items-baseline justify-end gap-x-1.5 text-end">
-                      <span className="whitespace-nowrap text-[13px] font-black tabular-nums text-panel-success">
-                        {formatPersianNumber(term.currentPrice)}
-                        <span className="ms-1 text-[10px] font-bold opacity-80">{currencyLabel(term.currency)}</span>
+                  <li key={term.id} className="rounded-xl border border-panel-line/[0.06] bg-panel-line/[0.025] py-1.5 pe-2 ps-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="min-w-0 truncate rounded-lg border border-[#FF6A00]/25 bg-[#FF6A00]/[0.08] px-2 py-0.5 text-[11px] font-bold text-panel-accent-soft">
+                        {term.title}
                       </span>
-                      {converted && converted.amount > 0 && (
-                        <span className="whitespace-nowrap text-[10px] font-semibold tabular-nums text-panel-muted-2">
-                          ≈ {formatPersianNumber(converted.amount)} {currencyLabel(converted.currency)}
+                      <span className="flex min-w-0 flex-wrap items-baseline justify-end gap-x-1.5 text-end">
+                        {term.partnerPrice !== null && <span className="text-[10px] font-bold text-panel-muted">عمومی</span>}
+                        <span className="whitespace-nowrap text-[13px] font-black tabular-nums text-panel-success">
+                          {formatPersianNumber(term.currentPrice)}
+                          <span className="ms-1 text-[10px] font-bold opacity-80">{currencyLabel(term.currency)}</span>
                         </span>
-                      )}
-                    </span>
+                        {converted && converted.amount > 0 && (
+                          <span className="whitespace-nowrap text-[10px] font-semibold tabular-nums text-panel-muted-2">
+                            ≈ {formatPersianNumber(converted.amount)} {currencyLabel(converted.currency)}
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                    {/* Collaborator price: only ever filled for viewers allowed to see it. */}
+                    {term.partnerPrice !== null && (
+                      <div className="mt-1 flex items-center justify-between gap-2 rounded-lg border border-[#FF6A00]/20 bg-[#FF6A00]/[0.06] px-2 py-1">
+                        <span className="shrink-0 text-[10px] font-bold text-panel-accent">قیمت همکار</span>
+                        <span className="flex min-w-0 flex-wrap items-baseline justify-end gap-x-1.5 text-end">
+                          <span className="whitespace-nowrap text-[13px] font-black tabular-nums text-panel-accent">
+                            {formatPersianNumber(term.partnerPrice)}
+                            <span className="ms-1 text-[10px] font-bold opacity-80">{currencyLabel(term.currency)}</span>
+                          </span>
+                          {partnerConverted && partnerConverted.amount > 0 && (
+                            <span className="whitespace-nowrap text-[10px] font-semibold tabular-nums text-panel-accent/70">
+                              ≈ {formatPersianNumber(partnerConverted.amount)} {currencyLabel(partnerConverted.currency)}
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                    )}
                   </li>
                 );
               })}

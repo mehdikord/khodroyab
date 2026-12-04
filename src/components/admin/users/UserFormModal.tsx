@@ -1,15 +1,18 @@
 "use client";
 
-import React, { useId, useRef, useState, useTransition } from "react";
+import React, { useMemo, useRef, useState, useTransition } from "react";
 import { AlertCircle, BadgeCheck, Handshake, ImagePlus, Loader2, UserPlus, Trash2 } from "lucide-react";
 import { Modal } from "@/components/admin/ui/Modal";
 import { Toggle } from "@/components/admin/ui/Toggle";
 import { createUserAction, updateUserAction } from "@/app/admin/(panel)/users/actions";
 import { type UserRecord } from "@/lib/users";
+import type { ProvinceOption } from "@/lib/branches";
 import { cn } from "@/lib/utils";
 
 interface UserFormModalProps {
   user?: UserRecord | null;
+  /** Provinces with their cities, for the optional location selects. */
+  provinces: ProvinceOption[];
   onClose: () => void;
   onSuccess: (record: UserRecord) => void;
   onError: (message: string) => void;
@@ -21,7 +24,7 @@ const inputClassName = (hasError: boolean) =>
     hasError ? "border-red-500/50" : "border-white/[0.12] hover:border-white/20"
   );
 
-export function UserFormModal({ user, onClose, onSuccess, onError }: UserFormModalProps) {
+export function UserFormModal({ user, provinces, onClose, onSuccess, onError }: UserFormModalProps) {
   const isEdit = !!user;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -32,6 +35,9 @@ export function UserFormModal({ user, onClose, onSuccess, onError }: UserFormMod
   // New accounts only: the users table and profile page manage these afterwards.
   const [collabrate, setCollabrate] = useState(false);
   const [authenticaed, setAuthenticaed] = useState(false);
+  const [provinceId, setProvinceId] = useState(user?.provinceId ? String(user.provinceId) : "");
+  const [cityId, setCityId] = useState(user?.cityId ? String(user.cityId) : "");
+  const cities = useMemo(() => provinces.find((p) => String(p.id) === provinceId)?.cities ?? [], [provinces, provinceId]);
 
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
@@ -110,6 +116,44 @@ export function UserFormModal({ user, onClose, onSuccess, onError }: UserFormMod
           <div className="space-y-2">
             <label className="block text-sm font-semibold text-[#F5F5F5]">کد پستی</label>
             <input name="postalCode" type="text" defaultValue={user?.postalCode || ""} className={inputClassName(false)} />
+          </div>
+          <div className="space-y-2">
+            <label className="block text-sm font-semibold text-[#F5F5F5]">استان</label>
+            <select
+              name="provinceId"
+              value={provinceId}
+              onChange={(event) => {
+                setProvinceId(event.target.value);
+                setCityId("");
+              }}
+              className={inputClassName(!!fieldErrors.provinceId)}
+            >
+              <option value="">انتخاب نشده</option>
+              {provinces.map((province) => (
+                <option key={province.id} value={province.id}>
+                  {province.name}
+                </option>
+              ))}
+            </select>
+            {fieldErrors.provinceId && <p className="text-xs text-red-400">{fieldErrors.provinceId}</p>}
+          </div>
+          <div className="space-y-2">
+            <label className="block text-sm font-semibold text-[#F5F5F5]">شهر</label>
+            <select
+              name="cityId"
+              value={cityId}
+              onChange={(event) => setCityId(event.target.value)}
+              disabled={!provinceId}
+              className={cn(inputClassName(!!fieldErrors.cityId), "disabled:opacity-50")}
+            >
+              <option value="">{provinceId ? "انتخاب نشده" : "ابتدا استان را انتخاب کنید"}</option>
+              {cities.map((city) => (
+                <option key={city.id} value={city.id}>
+                  {city.name}
+                </option>
+              ))}
+            </select>
+            {fieldErrors.cityId && <p className="text-xs text-red-400">{fieldErrors.cityId}</p>}
           </div>
           <div className="col-span-2 space-y-2">
             <label className="block text-sm font-semibold text-[#F5F5F5]">آدرس</label>

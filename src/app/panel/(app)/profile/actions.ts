@@ -10,6 +10,7 @@ import { parseProfileUpdateForm } from "@/lib/validation/profile";
 import { isManagedUpload, removeUpload, saveUpload } from "@/lib/uploads";
 import type { ProfileRecord } from "@/lib/profile";
 import { profileSelect, toProfileRecord } from "@/lib/profile-server";
+import { resolveUserLocation } from "@/lib/user-location";
 
 const UNAUTHENTICATED_MESSAGE = "نشست شما منقضی شده است؛ لطفاً دوباره وارد شوید.";
 const GENERIC_FAILURE_MESSAGE = "خطایی رخ داد؛ لطفاً دوباره تلاش کنید.";
@@ -33,6 +34,8 @@ function revalidateProfilePages(userId: bigint) {
   revalidatePath("/panel/profile");
   revalidatePath("/panel/dashboard");
   revalidatePath("/panel", "layout");
+  revalidatePath("/panel/search");
+  revalidatePath("/panel/search/buy");
   revalidatePath("/admin/users");
   revalidatePath(`/admin/users/${userId.toString()}`);
 }
@@ -52,6 +55,11 @@ export async function updateProfileAction(formData: FormData): Promise<ProfileAc
   const parsed = parseProfileUpdateForm(formData);
   if (!parsed.success) {
     return { ok: false, message: "برخی از فیلدها معتبر نیستند", fieldErrors: parsed.fieldErrors };
+  }
+
+  const location = await resolveUserLocation(formData);
+  if (!location.ok) {
+    return { ok: false, message: "برخی از فیلدها معتبر نیستند", fieldErrors: location.fieldErrors };
   }
 
   const imageFile = formData.get("imageFile");
@@ -96,6 +104,8 @@ export async function updateProfileAction(formData: FormData): Promise<ProfileAc
         tel: parsed.data.tel || null,
         postalCode: parsed.data.postalCode || null,
         address: parsed.data.address || null,
+        provinceId: location.provinceId,
+        cityId: location.cityId,
         bio: parsed.data.bio || null,
         image,
       },

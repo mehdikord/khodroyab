@@ -12,6 +12,7 @@ import { VerificationStatusBadge } from "@/components/admin/users/VerificationSt
 import { deleteUserAction, findUsersByCodeAction, toggleUserActiveAction, toggleUserCollaborateAction } from "@/app/admin/(panel)/users/actions";
 import { normalizeDigits } from "@/lib/validation/admin";
 import type { UserRecord } from "@/lib/users";
+import type { ProvinceOption } from "@/lib/branches";
 import type { UserFilter } from "@/lib/users-shared";
 import { cn, toPersianDigits } from "@/lib/utils";
 
@@ -25,6 +26,8 @@ interface UsersManagerProps {
   canManage: boolean;
   /** Current public 8-digit code of each user, keyed by user id. */
   currentCodes: Record<string, string>;
+  /** Provinces with their cities, for the location selects of the user form. */
+  provinces: ProvinceOption[];
 }
 
 /** The query as ASCII digits when it holds only digits (Persian/Arabic allowed), else "". */
@@ -48,7 +51,7 @@ function matchesFilter(user: UserRecord, filter: UserFilter): boolean {
   return true;
 }
 
-export function UsersManager({ initialUsers, initialFilter, canManage, currentCodes }: UsersManagerProps) {
+export function UsersManager({ initialUsers, initialFilter, canManage, currentCodes, provinces }: UsersManagerProps) {
   const [users, setUsers] = useState<UserRecord[]>(initialUsers);
   const [filter, setFilter] = useState<UserFilter>(initialFilter);
   const [query, setQuery] = useState("");
@@ -176,6 +179,7 @@ export function UsersManager({ initialUsers, initialFilter, canManage, currentCo
       {modalUser !== undefined && (
         <UserFormModal
           user={modalUser}
+          provinces={provinces}
           onClose={() => setModalUser(undefined)}
           onSuccess={(record) => {
             if (modalUser) {

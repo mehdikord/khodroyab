@@ -16,6 +16,11 @@ export interface ProfileRecord {
   address: string | null;
   postalCode: string | null;
   tel: string | null;
+  /** Optional location; customers filter ads by the seller's province / city. */
+  provinceId: number | null;
+  cityId: number | null;
+  provinceName: string | null;
+  cityName: string | null;
   /** ISO timestamp */
   createdAt: string;
   /** ISO timestamp */
@@ -46,6 +51,7 @@ export const PROFILE_COMPLETION_FIELDS: { key: keyof ProfileRecord; label: strin
   { key: "email", label: "ایمیل" },
   { key: "nationalCode", label: "کد ملی" },
   { key: "tel", label: "تلفن ثابت" },
+  { key: "provinceName", label: "استان و شهر" },
   { key: "address", label: "آدرس" },
   { key: "postalCode", label: "کد پستی" },
   { key: "bio", label: "درباره من" },

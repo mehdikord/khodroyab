@@ -265,6 +265,9 @@ export function BuyAdDetailManager({ ad }: { ad: AdminBuyAdDetail }) {
               <Spec label="ارز قیمت‌دهی" value={currencyName} icon={<Wallet className="h-3.5 w-3.5" />} />
               <Spec label="تاریخ ثبت" value={ad.createdAtLabel} />
               <Spec label="آخرین ویرایش" value={ad.updatedAtLabel} />
+              {ad.options.map((option) => (
+                <Spec key={option.optionId} label={option.name} value={toPersianDigits(option.value)} />
+              ))}
             </dl>
             <div className="mt-4 rounded-2xl border border-white/[0.06] bg-[#07090C] p-4">
               <p className="mb-1 text-[11px] font-bold text-[#8B93A1]">توضیحات خریدار</p>

@@ -7,6 +7,7 @@ import { activeCodeUserWhere, getActiveUserCodes } from "@/lib/user-codes";
 import { normalizeDigits } from "@/lib/validation/admin";
 import { adOptionsToDisplay, userCarImagesOrder, userCarOptionsInclude } from "@/lib/user-cars";
 import type { PriceCurrency } from "@/lib/currency";
+import { getLocationFilterOptions, ownerLocationWhere } from "@/lib/user-location";
 
 import {
   type AdDetailRecord,
@@ -88,6 +89,10 @@ function buildWhere(filters: SearchFilterValues): Prisma.UserCarWhereInput {
   const yearTo = normalizeDigits(filters.yearTo);
   if (/^\d{4}$/.test(yearFrom)) and.push({ year: { gte: yearFrom } });
   if (/^\d{4}$/.test(yearTo)) and.push({ year: { lte: yearTo } });
+
+  // The seller's location (profile), city first.
+  const location = ownerLocationWhere(filters.province, filters.city);
+  if (location) and.push({ user: location });
 
   return and.length > 0 ? { ...PUBLIC_AD_WHERE, AND: and } : { ...PUBLIC_AD_WHERE };
 }
@@ -258,7 +263,7 @@ export async function getSaleAdsForCar(
 export async function getSearchOptions(): Promise<SearchOptions> {
   const hasPublicAd = { userCars: { some: PUBLIC_AD_WHERE } } satisfies Prisma.CarWhereInput;
 
-  const [brands, carTypes, saleTerms, colors, years] = await Promise.all([
+  const [brands, carTypes, saleTerms, colors, years, locations] = await Promise.all([
     prisma.brand.findMany({
       where: { cars: { some: hasPublicAd } },
       select: { id: true, name: true, image: true },
@@ -285,9 +290,11 @@ export async function getSearchOptions(): Promise<SearchOptions> {
       distinct: ["year"],
       orderBy: { year: "desc" },
     }),
+    getLocationFilterOptions({ userCars: { some: PUBLIC_AD_WHERE } }),
   ]);
 
   return {
+    locations,
     brands: brands.map((brand) => ({ id: brand.id.toString(), name: brand.name, image: brand.image })),
     carTypes: carTypes.map((type) => ({ id: type.id.toString(), name: type.name })),
     saleTerms: saleTerms.map((term) => ({ id: term.id.toString(), name: term.title })),

@@ -8,6 +8,7 @@ import { isTrustedOrigin } from "@/lib/auth/request-guard";
 import { AD_CODE_MAX_ATTEMPTS, generateAdCode, isAdCodeCollision } from "@/lib/user-cars";
 import { PUBLIC_BUY_AD_WHERE, buyAdInclude, buyAdRowToRecord, getBuyAdOffersState, type BuyAdOffersState, type BuyAdRecord } from "@/lib/buy-ads";
 import { parseBuyAdForm, parseOfferPrice, type BuyAdInput } from "@/lib/validation/buy-ads";
+import { resolveAdOptionRows } from "@/lib/user-car-extras";
 
 const UNAUTHENTICATED_MESSAGE = "نشست شما منقضی شده است؛ لطفاً دوباره وارد شوید.";
 const GENERIC_FAILURE_MESSAGE = "خطایی رخ داد؛ لطفاً دوباره تلاش کنید.";
@@ -77,6 +78,12 @@ export async function createBuyAdAction(formData: FormData): Promise<BuyAdAction
   const refs = await validateReferences(parsed.data);
   if ("fieldErrors" in refs) return { ok: false, message: "خودرو یا رنگ انتخاب‌شده نامعتبر است", fieldErrors: refs.fieldErrors };
 
+  // Admin-defined ad options: all optional on a buy ad.
+  const options = await resolveAdOptionRows(formData, { allOptional: true });
+  if (Object.keys(options.errors).length > 0) {
+    return { ok: false, message: "برخی از ویژگی‌های واردشده معتبر نیستند", fieldErrors: options.errors };
+  }
+
   for (let attempt = 1; attempt <= AD_CODE_MAX_ATTEMPTS; attempt += 1) {
     try {
       const created = await prisma.userBuyAd.create({
@@ -91,6 +98,7 @@ export async function createBuyAdAction(formData: FormData): Promise<BuyAdAction
           description: parsed.data.description,
           isActive: true,
           biddingOpen: true,
+          options: options.rows.length > 0 ? { create: options.rows } : undefined,
         },
         include: buyAdInclude,
       });
@@ -134,18 +142,30 @@ export async function updateBuyAdAction(idRaw: string, formData: FormData): Prom
   const refs = await validateReferences(parsed.data);
   if ("fieldErrors" in refs) return { ok: false, message: "خودرو یا رنگ انتخاب‌شده نامعتبر است", fieldErrors: refs.fieldErrors };
 
+  const options = await resolveAdOptionRows(formData, { allOptional: true });
+  if (Object.keys(options.errors).length > 0) {
+    return { ok: false, message: "برخی از ویژگی‌های واردشده معتبر نیستند", fieldErrors: options.errors };
+  }
+
   try {
-    const updated = await prisma.userBuyAd.update({
-      where: { id },
-      data: {
-        carId: refs.carId,
-        colorId: refs.colorId,
-        year: parsed.data.year,
-        mileage: parsed.data.mileage,
-        currency: parsed.data.currency,
-        description: parsed.data.description,
-      },
-      include: buyAdInclude,
+    const updated = await prisma.$transaction(async (tx) => {
+      // Replace the values of active options; values of deactivated options are kept.
+      await tx.userBuyAdOption.deleteMany({ where: { buyAdId: id, option: { isActive: true } } });
+      if (options.rows.length > 0) {
+        await tx.userBuyAdOption.createMany({ data: options.rows.map((row) => ({ ...row, buyAdId: id })) });
+      }
+      return tx.userBuyAd.update({
+        where: { id },
+        data: {
+          carId: refs.carId,
+          colorId: refs.colorId,
+          year: parsed.data.year,
+          mileage: parsed.data.mileage,
+          currency: parsed.data.currency,
+          description: parsed.data.description,
+        },
+        include: buyAdInclude,
+      });
     });
     revalidateBuyAdPages(id);
     return { ok: true, record: await buyAdRowToRecord(updated) };
